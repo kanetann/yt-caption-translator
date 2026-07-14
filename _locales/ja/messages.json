@@ -4,5 +4,83 @@
   },
   "extDescription": {
     "message": "YouTube動画を開くたびに、字幕を自動で母国語（設定した言語）に翻訳表示します。字幕の表示スタイルもYouTube標準にリセットします。"
+  },
+  "optionsTitle": {
+    "message": "YouTube字幕 自動翻訳 - 設定"
+  },
+  "optionsHeading": {
+    "message": "YouTube字幕 自動翻訳 - 設定"
+  },
+  "optionTargetLangLabel": {
+    "message": "翻訳先の言語（母国語）"
+  },
+  "optionTargetLangHint": {
+    "message": "動画を開くたびに、この言語へ自動翻訳して字幕表示します。"
+  },
+  "optionForceOnLabel": {
+    "message": "字幕が表示されているときは翻訳言語に自動で切り替える"
+  },
+  "optionForceOnHint": {
+    "message": "もともと字幕がOFFの動画では自動でONにはしません。既に字幕が表示されている場合のみ、翻訳先の言語に切り替えます。"
+  },
+  "optionResetStyleLabel": {
+    "message": "字幕の表示スタイルを標準に戻す"
+  },
+  "optionSkipSameLanguageLabel": {
+    "message": "同一言語のときは翻訳しない"
+  },
+  "optionSkipSameLanguageHint": {
+    "message": "元の音声・字幕が既に翻訳先と同じ言語、または母国語の正規字幕がある場合は翻訳せずそのまま表示します（品質優先）。"
+  },
+  "optionEnabledLabel": {
+    "message": "拡張機能を有効にする"
+  },
+  "optionsSaved": {
+    "message": "保存しました"
+  },
+  "popupEnabledLabel": {
+    "message": "有効にする"
+  },
+  "popupOpenOptions": {
+    "message": "詳細設定を開く"
+  },
+  "popupExcludeChannel": {
+    "message": "このチャンネルでは無効"
+  },
+  "statusTranslated": {
+    "message": "字幕を翻訳して表示中"
+  },
+  "statusNative": {
+    "message": "母国語の字幕をそのまま表示中"
+  },
+  "statusNoCaptions": {
+    "message": "この動画には字幕がありません"
+  },
+  "statusUnavailable": {
+    "message": "この言語への翻訳は利用できません"
+  },
+  "statusFailed": {
+    "message": "字幕の適用に失敗しました"
+  },
+  "statusDisabled": {
+    "message": "拡張機能は無効になっています"
+  },
+  "statusExcluded": {
+    "message": "このチャンネルでは無効です"
+  },
+  "statusOff": {
+    "message": "字幕がOFFのため何もしていません"
+  },
+  "optionExcludedChannelsLabel": {
+    "message": "除外中のチャンネル"
+  },
+  "optionExcludedChannelsHint": {
+    "message": "動画ページで拡張機能アイコンのポップアップから追加できます。"
+  },
+  "optionExcludedChannelsEmpty": {
+    "message": "（なし）"
+  },
+  "optionExcludedChannelRemove": {
+    "message": "削除"
   }
 }

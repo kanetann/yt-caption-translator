@@ -4,5 +4,83 @@
   },
   "extDescription": {
     "message": "Automatically translates YouTube captions into your language every time you open a video, and resets the caption display style to YouTube's default."
+  },
+  "optionsTitle": {
+    "message": "YouTube Subtitle Auto Translate - Settings"
+  },
+  "optionsHeading": {
+    "message": "YouTube Subtitle Auto Translate - Settings"
+  },
+  "optionTargetLangLabel": {
+    "message": "Target language (your language)"
+  },
+  "optionTargetLangHint": {
+    "message": "Every time you open a video, captions will be auto-translated and shown in this language."
+  },
+  "optionForceOnLabel": {
+    "message": "Switch to the translation language while captions are showing"
+  },
+  "optionForceOnHint": {
+    "message": "Won't turn on captions automatically on videos where they're off by default. Only switches the language when captions are already displayed."
+  },
+  "optionResetStyleLabel": {
+    "message": "Reset caption display style to default"
+  },
+  "optionSkipSameLanguageLabel": {
+    "message": "Don't translate when already in the same language"
+  },
+  "optionSkipSameLanguageHint": {
+    "message": "If the original audio/captions are already in your target language, or a native caption track exists, it will be shown as-is without translation (prioritizes quality)."
+  },
+  "optionEnabledLabel": {
+    "message": "Enable extension"
+  },
+  "optionsSaved": {
+    "message": "Saved"
+  },
+  "popupEnabledLabel": {
+    "message": "Enabled"
+  },
+  "popupOpenOptions": {
+    "message": "Open settings"
+  },
+  "popupExcludeChannel": {
+    "message": "Disable on this channel"
+  },
+  "statusTranslated": {
+    "message": "Showing translated captions"
+  },
+  "statusNative": {
+    "message": "Showing captions as-is (already in your language)"
+  },
+  "statusNoCaptions": {
+    "message": "No captions on this video"
+  },
+  "statusUnavailable": {
+    "message": "Translation to this language is unavailable"
+  },
+  "statusFailed": {
+    "message": "Failed to apply captions"
+  },
+  "statusDisabled": {
+    "message": "Extension is disabled"
+  },
+  "statusExcluded": {
+    "message": "Disabled on this channel"
+  },
+  "statusOff": {
+    "message": "Not modified: captions are off"
+  },
+  "optionExcludedChannelsLabel": {
+    "message": "Excluded channels"
+  },
+  "optionExcludedChannelsHint": {
+    "message": "Add channels from the extension popup while watching a video."
+  },
+  "optionExcludedChannelsEmpty": {
+    "message": "(none)"
+  },
+  "optionExcludedChannelRemove": {
+    "message": "Remove"
   }
 }

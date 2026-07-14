@@ -8,10 +8,32 @@
   const CAPTION_STYLE_KEY = "yt-player-caption-display-settings";
   const POLL_INTERVAL_MS = 300;
   const POLL_TIMEOUT_MS = 20000;
+  // setOption('captions','track', ...) は呼ぶたびにYouTube側へ字幕データの
+  // 再取得リクエスト(/api/timedtext)が飛ぶ。300ms間隔でポーリングのたびに
+  // 呼んでしまうとすぐにレート制限(429)へ達し、字幕そのものが読み込めなく
+  // なる。setOptionの実呼び出しだけは間隔を空け、かつ最大試行回数を設ける。
+  // 連続で反映確認に失敗した場合は間隔を指数的に伸ばし、さらに負荷を抑える。
+  const MIN_SET_OPTION_INTERVAL_MS = 1500;
+  const MAX_SET_OPTION_INTERVAL_MS = 8000;
+  const MAX_SET_OPTION_ATTEMPTS = 6;
+  // 広告(ミッドロール)等でYouTube側が字幕状態をリセットした場合の再適用回数の上限。
+  // ユーザーの手動変更とリセットは完全には区別できないため、無制限に再適用して
+  // 「ユーザーの操作と戦い続ける」事態を避ける。
+  const MAX_REAPPLY_PER_VIDEO = 3;
+  // ユーザーが再生中に手動でCCをON/OFFした変化を拾うための監視間隔。
+  // setOption等は呼ばず状態確認のみなので、この頻度でも429等のリスクはない。
+  const OFF_WATCH_INTERVAL_MS = 2000;
 
   let config = null;
   let lastAppliedVideoId = null;
+  let lastAppliedState = null; // 直近の適用結果 (translated / native / excluded / ...)
+  let reapplyVideoId = null;
+  let reapplyCount = 0;
   let applyInFlight = false;
+  let pendingTimeoutState = null; // ポーリング打ち切り時に通知する暫定状態
+  let lastSetOptionAt = 0;
+  let setOptionAttemptVideoId = null;
+  let setOptionAttempts = 0;
 
   // --- 設定の受信 -----------------------------------------------------
 
@@ -20,10 +42,30 @@
     const data = event.data;
     if (!data || data.source !== MSG_SOURCE) return;
     if (data.type === "config") {
-      const prevTargetLang = config && config.targetLang;
+      const prev = config;
       config = data.config;
-      // 翻訳先言語やON/OFFが変わったら、現在の動画に再適用する
-      if (config && config.enabled && prevTargetLang !== config.targetLang) {
+      if (!config) return;
+
+      if (!config.enabled) {
+        // 有効→無効へ切り替わったら、適用済みの翻訳を解除して元の字幕に戻す
+        if (!prev || prev.enabled) {
+          restoreOriginalTrack();
+          reportStatus("disabled");
+        }
+        lastAppliedVideoId = null;
+        lastAppliedState = null;
+        return;
+      }
+
+      // 翻訳先言語・品質関連・チャンネル除外の設定が変わったら、現在の動画に再適用する
+      const changed =
+        !prev ||
+        !prev.enabled ||
+        prev.targetLang !== config.targetLang ||
+        prev.skipSameLanguage !== config.skipSameLanguage ||
+        prev.forceOn !== config.forceOn ||
+        JSON.stringify(prev.excludedChannels || []) !== JSON.stringify(config.excludedChannels || []);
+      if (changed) {
         lastAppliedVideoId = null;
         scheduleApply();
       }
@@ -52,7 +94,42 @@
     }
   }
 
-  // --- 字幕の適用処理 ----------------------------------------------------
+  function getVideoDetails(player) {
+    try {
+      const resp = player && typeof player.getPlayerResponse === "function"
+        ? player.getPlayerResponse()
+        : null;
+      return (resp && resp.videoDetails) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  // --- 状態通知 ----------------------------------------------------------
+  // 適用結果をbridge経由でバックグラウンドへ送り、バッジ・ポップアップに表示する。
+  // state: translated / native / no-captions / unavailable / failed /
+  //        disabled / excluded / none
+
+  function reportStatus(state) {
+    const details = getVideoDetails(getPlayer());
+    lastAppliedState = state;
+    window.postMessage(
+      {
+        source: MSG_SOURCE,
+        type: "status",
+        status: {
+          state,
+          videoId: getCurrentVideoId(),
+          targetLang: config ? config.targetLang : null,
+          channelId: (details && details.channelId) || null,
+          channelName: (details && details.author) || null,
+        },
+      },
+      "*"
+    );
+  }
+
+  // --- 字幕トラックの選定 -------------------------------------------------
 
   function pickBaseTrack(tracklist) {
     if (!Array.isArray(tracklist) || tracklist.length === 0) return null;
@@ -61,10 +138,34 @@
     return withFlag || tracklist[0];
   }
 
+  function isAsrTrack(track) {
+    return !!(track && (track.kind === "asr" || track.is_asr || track.isAsr));
+  }
+
+  // 現在プレーヤー上で字幕表示がON(何らかのトラックが選択されている)かどうか。
+  // OFFの場合、getOption('captions','track')は空オブジェクト等を返す。
+  function isTrackOn(track) {
+    if (!track) return false;
+    return !!(typeof track.languageCode === "string" && track.languageCode) || !!track.translationLanguage;
+  }
+
+  // ターゲット言語の字幕トラックが元から用意されている場合、それを返す。
+  // 人力字幕(非ASR)があればASRより優先する。
+  function findNativeTrack(tracklist, targetLangCode) {
+    if (!Array.isArray(tracklist)) return null;
+    const candidates = tracklist.filter(
+      (t) => t && typeof t.languageCode === "string" && t.languageCode.startsWith(targetLangCode)
+    );
+    if (candidates.length === 0) return null;
+    const humanMade = candidates.find((t) => !isAsrTrack(t));
+    return humanMade || candidates[0];
+  }
+
   // YouTubeの内部メニューはtranslationLanguageの languageName (simpleText等) を
   // 使ってラベルを描画するため、languageCodeだけを渡すと "undefined" と表示されてしまう。
   // getOption('captions','translationLanguages') が返す一覧から該当言語のオブジェクトを
   // そのまま使うことで、正しいラベル付きの翻訳言語オブジェクトを渡す。
+  // 候補に無い言語は捏造せず null を返す（呼び出し側は翻訳を諦める）。
   function resolveTranslationLanguage(player, targetLangCode) {
     let list = null;
     try {
@@ -72,18 +173,75 @@
     } catch {
       list = null;
     }
-    if (Array.isArray(list)) {
-      const exact = list.find((l) => l && l.languageCode === targetLangCode);
-      if (exact) return exact;
-      // "en" 指定に対して "en-US" しか無い場合など、前方一致でも拾う
-      const prefixMatch = list.find(
-        (l) => l && typeof l.languageCode === "string" && l.languageCode.startsWith(targetLangCode)
-      );
-      if (prefixMatch) return prefixMatch;
-    }
-    // 一覧が取得できない場合のフォールバック（ラベルはコード表示になる）
-    return { languageCode: targetLangCode, languageName: { simpleText: targetLangCode } };
+    if (!Array.isArray(list)) return null;
+    const exact = list.find((l) => l && l.languageCode === targetLangCode);
+    if (exact) return exact;
+    // "en" 指定に対して "en-US" しか無い場合など、前方一致でも拾う
+    const prefixMatch = list.find(
+      (l) => l && typeof l.languageCode === "string" && l.languageCode.startsWith(targetLangCode)
+    );
+    return prefixMatch || null;
   }
+
+  // 現在適用したいトラックを決定する。
+  // - skipSameLanguage有効時: 元言語が既にターゲットと同じ、または母国語の
+  //   正規字幕が存在するなら、翻訳せずそのまま表示する（品質優先）。
+  // - それ以外は翻訳を試みる。翻訳候補に無い言語なら諦める（null）。
+  function determineDesiredTrack(player, baseTrack, tracklist, cfg) {
+    const targetLang = cfg.targetLang;
+
+    if (cfg.skipSameLanguage) {
+      if (typeof baseTrack.languageCode === "string" && baseTrack.languageCode.startsWith(targetLang)) {
+        return { track: baseTrack, isTranslated: false };
+      }
+      const native = findNativeTrack(tracklist, targetLang);
+      if (native) {
+        return { track: native, isTranslated: false };
+      }
+    }
+
+    const translationLanguage = resolveTranslationLanguage(player, targetLang);
+    if (!translationLanguage) {
+      return null;
+    }
+    return { track: { ...baseTrack, translationLanguage }, isTranslated: true };
+  }
+
+  // 現在プレーヤーに適用されているトラックが、狙った言語と一致しているか判定する。
+  // 翻訳トラック(translationLanguage)・母国語の生トラック(languageCode)どちらにも対応。
+  function currentMatchesTarget(current, targetLang) {
+    if (!current) return false;
+    if (current.translationLanguage && current.translationLanguage.languageCode) {
+      return current.translationLanguage.languageCode.startsWith(targetLang);
+    }
+    return typeof current.languageCode === "string" && current.languageCode.startsWith(targetLang);
+  }
+
+  // --- チャンネル除外・翻訳の解除 -----------------------------------------
+
+  function isChannelExcluded(channelId) {
+    if (!channelId || !config || !Array.isArray(config.excludedChannels)) return false;
+    return config.excludedChannels.some((c) => c && c.id === channelId);
+  }
+
+  // 適用済みの翻訳を解除して元のトラックに戻す。
+  // 字幕表示自体のON/OFFは変更しない（ユーザーの手動操作を尊重する）。
+  function restoreOriginalTrack() {
+    const player = getPlayer();
+    if (!player) return;
+    try {
+      const current = player.getOption("captions", "track");
+      if (current && current.translationLanguage) {
+        const restored = { ...current };
+        delete restored.translationLanguage;
+        player.setOption("captions", "track", restored);
+      }
+    } catch (err) {
+      console.debug("[yt-subtitle-ext] restoreOriginalTrack failed", err);
+    }
+  }
+
+  // --- 字幕の適用処理 ----------------------------------------------------
 
   function applyCaptions() {
     if (!config || !config.enabled) return false;
@@ -91,26 +249,89 @@
     if (!player) return false;
 
     const videoId = getCurrentVideoId();
-    if (videoId === lastAppliedVideoId) return true; // 既に適用済み
+    if (videoId === lastAppliedVideoId) {
+      if (lastAppliedState === "translated" || lastAppliedState === "native") {
+        // 適用済みでも、広告(ミッドロール)等でYouTube側が字幕状態をリセット
+        // していることがある。現在のトラックを確認し、崩れていれば再適用
+        // フローへ入り直す。ただし、ユーザーが手動でCCをOFFにした場合は
+        // 「崩れ」ではなくユーザーの意思なので、以後この動画では触らない。
+        let current = null;
+        try {
+          current = player.getOption("captions", "track");
+        } catch {
+          return true;
+        }
+        if (!isTrackOn(current)) {
+          reportStatus("off");
+          return true;
+        }
+        if (currentMatchesTarget(current, config.targetLang)) return true;
+        // ユーザーが手動で別の翻訳言語を選んだ場合は、その選択を尊重して触らない
+        if (current && current.translationLanguage) return true;
+        // 回数カウンタは動画単位。再適用の途中経過(ポーリング)ではリセットしない
+        if (reapplyVideoId !== videoId) {
+          reapplyVideoId = videoId;
+          reapplyCount = 0;
+        }
+        if (reapplyCount >= MAX_REAPPLY_PER_VIDEO) return true;
+        reapplyCount += 1;
+        setOptionAttempts = 0;
+        lastAppliedVideoId = null;
+      } else if (lastAppliedState === "off") {
+        // もともと字幕がOFF、またはユーザーがOFFにした動画。
+        // ユーザーが後から手動でONにした場合のみ追いかけて翻訳を適用する。
+        let current = null;
+        try {
+          current = player.getOption("captions", "track");
+        } catch {
+          return true;
+        }
+        if (!isTrackOn(current)) return true;
+        lastAppliedVideoId = null;
+      } else {
+        return true;
+      }
+    }
 
     try {
+      // チャンネル除外: 該当チャンネルの動画では一切干渉しない。
+      // getPlayerResponseがSPA遷移直後に前の動画の情報を返すことがあるため、
+      // videoIdの一致を確認できた場合のみ判定する。
+      const details = getVideoDetails(player);
+      if (
+        details &&
+        details.videoId &&
+        details.videoId === videoId &&
+        isChannelExcluded(details.channelId)
+      ) {
+        restoreOriginalTrack();
+        lastAppliedVideoId = videoId;
+        reportStatus("excluded");
+        return true;
+      }
+
       if (typeof player.loadModule === "function") {
         player.loadModule("captions");
       }
 
       const tracklist = player.getOption("captions", "tracklist", { includeAsr: true });
       if (!tracklist || tracklist.length === 0) {
-        // 字幕トラックが存在しない動画。何もしない。
+        // 字幕トラックが存在しない動画（またはキャプションモジュール初期化前）。
+        // ポーリング打ち切りまで待って確定しなければ「字幕なし」として通知する。
+        pendingTimeoutState = "no-captions";
         return false;
       }
 
       const baseTrack = pickBaseTrack(tracklist);
-      if (!baseTrack) return false;
+      if (!baseTrack) {
+        pendingTimeoutState = "no-captions";
+        return false;
+      }
 
-      // スタイルのリセットは、翻訳トラック設定より先に行う。
+      // スタイルのリセットは、字幕トラック設定より先に行う。
       // 「reload」は内部的にキャプション表示を再構築する操作であり、
-      // これを翻訳トラック設定の後に呼ぶと反映が上書き・不安定化する
-      // おそれがあるため、先に済ませてから最後に翻訳トラックを確定させる。
+      // これをトラック設定の後に呼ぶと反映が上書き・不安定化するおそれが
+      // あるため、先に済ませてから最後にトラックを確定させる。
       if (config.resetStyle) {
         let hadCustomStyle = false;
         try {
@@ -127,34 +348,85 @@
       }
 
       if (config.forceOn) {
-        // 既に狙った翻訳言語が設定済み（YouTube側が前回の状態を復元済み等）の
+        // もともと字幕がOFF(未表示)の動画では、自動でONにはしない。
+        // 既に何らかのトラックが表示されている場合のみ、翻訳言語への
+        // 切り替えを行う。ユーザーが後から手動でONにした場合は、
+        // 上の「適用済み」分岐が拾って改めてここに入り直す。
+        let currentTrack = null;
+        try {
+          currentTrack = player.getOption("captions", "track");
+        } catch {
+          currentTrack = null;
+        }
+        if (!isTrackOn(currentTrack)) {
+          lastAppliedVideoId = videoId;
+          reportStatus("off");
+          return true;
+        }
+
+        const desired = determineDesiredTrack(player, baseTrack, tracklist, config);
+        if (!desired) {
+          // ターゲット言語の母国語字幕も翻訳候補も無い。捏造せず諦める。
+          lastAppliedVideoId = videoId;
+          reportStatus("unavailable");
+          return true;
+        }
+
+        // 既に狙った言語が設定済み（YouTube側が前回の状態を復元済み等）の
         // 場合、同じ内容で再度setOptionを呼ぶと選択トグルとして働き、
         // 字幕がOFFになってしまうことがある。既に正しければ何もしない。
         const before = player.getOption("captions", "track");
-        const beforeLang = before && before.translationLanguage && before.translationLanguage.languageCode;
-        const alreadyCorrect = !!beforeLang && beforeLang.startsWith(config.targetLang);
+        if (!currentMatchesTarget(before, config.targetLang)) {
+          // 動画が変わったら試行回数をリセット
+          if (setOptionAttemptVideoId !== videoId) {
+            setOptionAttemptVideoId = videoId;
+            setOptionAttempts = 0;
+            lastSetOptionAt = 0;
+          }
 
-        if (!alreadyCorrect) {
-          const translationLanguage = resolveTranslationLanguage(player, config.targetLang);
-          const targetTrack = {
-            ...baseTrack,
-            translationLanguage,
-          };
-          player.setOption("captions", "track", targetTrack);
+          if (setOptionAttempts >= MAX_SET_OPTION_ATTEMPTS) {
+            // レート制限(429)を招かないよう、諦めてこの動画への適用を打ち切る
+            console.debug("[yt-subtitle-ext] setOption max attempts reached, giving up");
+            lastAppliedVideoId = videoId;
+            reportStatus("failed");
+            return true;
+          }
+
+          // 連続で反映確認に失敗するほど間隔を伸ばす簡易バックオフ
+          const backoffMs = Math.min(
+            MIN_SET_OPTION_INTERVAL_MS * Math.pow(2, setOptionAttempts),
+            MAX_SET_OPTION_INTERVAL_MS
+          );
+          if (Date.now() - lastSetOptionAt < backoffMs) {
+            // 直近でsetOptionを試したばかりなので、間隔を空けて次のポーリングに委ねる
+            return false;
+          }
+
+          lastSetOptionAt = Date.now();
+          setOptionAttempts += 1;
+
+          player.setOption("captions", "track", desired.track);
 
           // コールドロード直後はキャプションモジュールの初期化が終わっておらず、
           // setOptionが黙って無視されることがある。読み戻して実際に反映されたか
           // 検証し、反映できていなければ「未完了」として次のポーリングに委ねる。
           const current = player.getOption("captions", "track");
-          const appliedLang =
-            current && current.translationLanguage && current.translationLanguage.languageCode;
-          if (!appliedLang || !appliedLang.startsWith(config.targetLang)) {
+          if (!currentMatchesTarget(current, config.targetLang)) {
+            pendingTimeoutState = "failed";
             return false;
           }
         }
+
+        lastAppliedVideoId = videoId;
+        // 実際に適用されているトラックにtranslationLanguageが付いているかで
+        // 翻訳/母国語のどちらだったかを判定する（既に正しかった場合も含む）
+        const applied = player.getOption("captions", "track");
+        reportStatus(applied && applied.translationLanguage ? "translated" : "native");
+        return true;
       }
 
       lastAppliedVideoId = videoId;
+      reportStatus("none");
       return true;
     } catch (err) {
       // 非公式APIのため、YouTube側の仕様変更等で失敗しても静かに諦める
@@ -168,12 +440,21 @@
   function scheduleApply() {
     if (applyInFlight) return;
     applyInFlight = true;
+    pendingTimeoutState = null;
     const startedAt = Date.now();
 
     const tick = () => {
       const done = applyCaptions();
-      if (done || Date.now() - startedAt > POLL_TIMEOUT_MS) {
+      if (done) {
         applyInFlight = false;
+        return;
+      }
+      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+        applyInFlight = false;
+        // 確定できないままタイムアウトした場合、把握できている暫定状態を通知する
+        if (pendingTimeoutState) {
+          reportStatus(pendingTimeoutState);
+        }
         return;
       }
       setTimeout(tick, POLL_INTERVAL_MS);
@@ -187,6 +468,11 @@
   // YouTubeはSPAのため、動画切替時にページ遷移イベントを購読する
   document.addEventListener("yt-navigate-finish", () => {
     lastAppliedVideoId = null;
+    // 動画ページ以外へ遷移したら、前の動画の状態表示（バッジ）を消す
+    if (!/^\/(watch|shorts|live)\b/.test(location.pathname)) {
+      reportStatus("none");
+      return;
+    }
     scheduleApply();
   });
   document.addEventListener("yt-page-data-updated", () => {
@@ -215,4 +501,14 @@
     },
     true
   );
+
+  // 再生中にユーザーがCCボタンを手動でON/OFFした場合に追従するための監視。
+  // イベント駆動のscheduleApply()呼び出しだけでは、動画を変えずに手動で
+  // 切り替えた操作を検知できないため、低頻度のポーリングで補う。
+  setInterval(() => {
+    if (!config || !config.enabled || !config.forceOn) return;
+    if (!/^\/(watch|shorts|live)\b/.test(location.pathname)) return;
+    if (lastAppliedState !== "translated" && lastAppliedState !== "native" && lastAppliedState !== "off") return;
+    scheduleApply();
+  }, OFF_WATCH_INTERVAL_MS);
 })();

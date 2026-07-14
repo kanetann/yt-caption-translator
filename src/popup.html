@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-i18n-title="extName">
 <head>
 <meta charset="UTF-8" />
 <title>YouTube字幕 自動翻訳</title>
@@ -35,20 +35,43 @@
     font-size: 12px;
     cursor: pointer;
   }
+  .status-line {
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 10px;
+    min-height: 15px;
+  }
+  .channel-name {
+    font-size: 11px;
+    color: #888;
+    margin: -6px 0 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
-  <h1>YouTube字幕 自動翻訳</h1>
+  <h1 data-i18n="extName">YouTube字幕 自動翻訳</h1>
+
+  <div class="status-line" id="statusLine"></div>
 
   <div class="toggle-row">
-    <label for="enabled">有効にする</label>
+    <label for="enabled" data-i18n="popupEnabledLabel">有効にする</label>
     <input type="checkbox" id="enabled" />
   </div>
 
+  <div class="toggle-row" id="channelRow" hidden>
+    <label for="excludeChannel" data-i18n="popupExcludeChannel">このチャンネルでは無効</label>
+    <input type="checkbox" id="excludeChannel" />
+  </div>
+  <div class="channel-name" id="channelName" hidden></div>
+
   <select id="targetLang"></select>
 
-  <button id="openOptions">詳細設定を開く</button>
+  <button id="openOptions" data-i18n="popupOpenOptions">詳細設定を開く</button>
 
+  <script src="i18n.js"></script>
   <script src="languages.js"></script>
   <script src="popup.js"></script>
 </body>

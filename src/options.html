@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-i18n-title="optionsTitle">
 <head>
 <meta charset="UTF-8" />
 <title>YouTube字幕 自動翻訳 - 設定</title>
@@ -47,34 +47,83 @@
     color: #666;
     margin-top: 2px;
   }
+  .channel-list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+  }
+  .channel-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: normal;
+    padding: 3px 0;
+    gap: 8px;
+  }
+  .channel-list .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .channel-list button {
+    flex-shrink: 0;
+    font-size: 11px;
+    padding: 2px 8px;
+    cursor: pointer;
+  }
+  .channel-list .empty {
+    color: #888;
+    justify-content: flex-start;
+  }
 </style>
 </head>
 <body>
-  <h1>YouTube字幕 自動翻訳 - 設定</h1>
+  <h1 data-i18n="optionsHeading">YouTube字幕 自動翻訳 - 設定</h1>
 
   <div class="row">
-    <label for="targetLang">翻訳先の言語（母国語）</label>
+    <label for="targetLang" data-i18n="optionTargetLangLabel">翻訳先の言語（母国語）</label>
     <select id="targetLang"></select>
-    <div class="hint">動画を開くたびに、この言語へ自動翻訳して字幕表示します。</div>
+    <div class="hint" data-i18n="optionTargetLangHint">動画を開くたびに、この言語へ自動翻訳して字幕表示します。</div>
   </div>
 
   <div class="row toggle-row">
-    <label for="forceOn">字幕を毎回自動でONにする</label>
+    <label for="forceOn" data-i18n="optionForceOnLabel">字幕が表示されているときは翻訳言語に自動で切り替える</label>
     <input type="checkbox" id="forceOn" />
   </div>
+  <div class="hint" data-i18n="optionForceOnHint">
+    もともと字幕がOFFの動画では自動でONにはしません。既に字幕が表示されている場合のみ、翻訳先の言語に切り替えます。
+  </div>
 
   <div class="row toggle-row">
-    <label for="resetStyle">字幕の表示スタイルを標準に戻す</label>
+    <label for="resetStyle" data-i18n="optionResetStyleLabel">字幕の表示スタイルを標準に戻す</label>
     <input type="checkbox" id="resetStyle" />
   </div>
 
   <div class="row toggle-row">
-    <label for="enabled">拡張機能を有効にする</label>
+    <label for="skipSameLanguage" data-i18n="optionSkipSameLanguageLabel">同一言語のときは翻訳しない</label>
+    <input type="checkbox" id="skipSameLanguage" />
+  </div>
+  <div class="hint" data-i18n="optionSkipSameLanguageHint">
+    元の音声・字幕が既に翻訳先と同じ言語、または母国語の正規字幕がある場合は翻訳せずそのまま表示します（品質優先）。
+  </div>
+
+  <div class="row" style="margin-top: 14px;">
+    <label data-i18n="optionExcludedChannelsLabel">除外中のチャンネル</label>
+    <ul class="channel-list" id="excludedChannels"></ul>
+    <div class="hint" data-i18n="optionExcludedChannelsHint">
+      動画ページで拡張機能アイコンのポップアップから追加できます。
+    </div>
+  </div>
+
+  <div class="row toggle-row" style="margin-top: 14px;">
+    <label for="enabled" data-i18n="optionEnabledLabel">拡張機能を有効にする</label>
     <input type="checkbox" id="enabled" />
   </div>
 
   <div class="status" id="status"></div>
 
+  <script src="i18n.js"></script>
   <script src="languages.js"></script>
   <script src="options.js"></script>
 </body>
