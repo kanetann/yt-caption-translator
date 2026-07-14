@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "YouTube Subtitle Auto Translate"
+  },
+  "extDescription": {
+    "message": "Automatically translates YouTube captions into your language every time you open a video, and resets the caption display style to YouTube's default."
+  }
+}

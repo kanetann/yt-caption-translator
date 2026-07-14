@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "YouTube字幕 自動翻訳"
+  },
+  "extDescription": {
+    "message": "YouTube動画を開くたびに、字幕を自動で母国語（設定した言語）に翻訳表示します。字幕の表示スタイルもYouTube標準にリセットします。"
+  }
+}
