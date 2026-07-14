@@ -2,74 +2,280 @@
 <html lang="ja" data-i18n-title="extName">
 <head>
 <meta charset="UTF-8" />
-<title>YouTube字幕 自動翻訳</title>
+<title>yt-caption-translator</title>
 <style>
+  :root {
+    --bg: #f9f9f9;
+    --surface: #ffffff;
+    --border: #e0e0e0;
+    --text: #0f0f0f;
+    --text-secondary: #606060;
+    --accent: #cc0000;
+    --accent-weak: #fce8e8;
+    --success: #1e8e3e;
+    --success-weak: #e6f4ea;
+    --warning: #b06000;
+    --warning-weak: #fef2e0;
+    --danger: #c5221f;
+    --danger-weak: #fce8e6;
+    --neutral-weak: #f1f1f1;
+    --radius: 8px;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1f1f;
+      --surface: #282828;
+      --border: #3f3f3f;
+      --text: #f1f1f1;
+      --text-secondary: #aaaaaa;
+      --accent: #ff4e45;
+      --accent-weak: #3a2223;
+      --success: #81c995;
+      --success-weak: #1e3a26;
+      --warning: #fdd663;
+      --warning-weak: #3a2f10;
+      --danger: #f28b82;
+      --danger-weak: #3c201e;
+      --neutral-weak: #333333;
+      --shadow: none;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    width: 240px;
-    padding: 14px 16px;
-    color: #1a1a1a;
+    font-size: 13px;
+    line-height: 1.5;
+    width: 280px;
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  header img {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
   }
   h1 {
+    flex: 1;
     font-size: 13px;
-    margin: 0 0 12px;
+    font-weight: 600;
+    margin: 0;
   }
+
+  main {
+    padding: 14px;
+  }
+
+  #statusLine {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+    background: var(--neutral-weak);
+    color: var(--text-secondary);
+  }
+  #statusLine:empty {
+    display: none;
+  }
+  #statusLine[data-state="translated"] {
+    background: var(--success-weak);
+    color: var(--success);
+  }
+  #statusLine[data-state="native"],
+  #statusLine[data-state="off"],
+  #statusLine[data-state="disabled"],
+  #statusLine[data-state="excluded"] {
+    background: var(--neutral-weak);
+    color: var(--text-secondary);
+  }
+  #statusLine[data-state="no-captions"],
+  #statusLine[data-state="unavailable"] {
+    background: var(--warning-weak);
+    color: var(--warning);
+  }
+  #statusLine[data-state="failed"] {
+    background: var(--danger-weak);
+    color: var(--danger);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+  .card > * {
+    padding: 10px 12px;
+  }
+  .card > * + * {
+    border-top: 1px solid var(--border);
+  }
+
   .toggle-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 10px;
+    gap: 10px;
   }
   .toggle-row label {
     font-size: 13px;
   }
-  select {
-    width: 100%;
-    padding: 5px 6px;
-    font-size: 12px;
-    margin-bottom: 10px;
+
+  .setting-text {
+    display: flex;
+    flex-direction: column;
   }
-  button {
-    width: 100%;
-    padding: 6px 0;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .status-line {
-    font-size: 12px;
-    color: #555;
-    margin-bottom: 10px;
-    min-height: 15px;
-  }
+
   .channel-name {
     font-size: 11px;
-    color: #888;
-    margin: -6px 0 10px;
+    color: var(--text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 8px 28px 8px 10px;
+    font-size: 12.5px;
+    font-family: inherit;
+    color: var(--text);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23606060' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* トグルスイッチ */
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+    margin: 0;
+    background: #ccc;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  @media (prefers-color-scheme: dark) {
+    input[type="checkbox"] {
+      background: #555;
+    }
+  }
+  input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.15s ease;
+  }
+  input[type="checkbox"]:checked {
+    background: var(--accent);
+  }
+  input[type="checkbox"]:checked::before {
+    transform: translateX(16px);
+  }
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button {
+    width: 100%;
+    padding: 8px 0;
+    font-size: 12.5px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  button:hover {
+    background: var(--bg);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 </style>
 </head>
 <body>
-  <h1 data-i18n="extName">YouTube字幕 自動翻訳</h1>
-
-  <div class="status-line" id="statusLine"></div>
-
-  <div class="toggle-row">
-    <label for="enabled" data-i18n="popupEnabledLabel">有効にする</label>
+  <header>
+    <img src="../icons/icon48.png" alt="" />
+    <h1 data-i18n="extName">yt-caption-translator</h1>
+    <label for="enabled" class="visually-hidden" data-i18n="popupEnabledLabel">有効にする</label>
     <input type="checkbox" id="enabled" />
-  </div>
+  </header>
 
-  <div class="toggle-row" id="channelRow" hidden>
-    <label for="excludeChannel" data-i18n="popupExcludeChannel">このチャンネルでは無効</label>
-    <input type="checkbox" id="excludeChannel" />
-  </div>
-  <div class="channel-name" id="channelName" hidden></div>
+  <main>
+    <div class="status-line" id="statusLine"></div>
 
-  <select id="targetLang"></select>
+    <div class="card">
+      <select id="targetLang"></select>
 
-  <button id="openOptions" data-i18n="popupOpenOptions">詳細設定を開く</button>
+      <div class="toggle-row" id="channelRow" hidden>
+        <div class="setting-text">
+          <label for="excludeChannel" data-i18n="popupExcludeChannel">このチャンネルでは無効</label>
+          <div class="channel-name" id="channelName" hidden></div>
+        </div>
+        <input type="checkbox" id="excludeChannel" />
+      </div>
+    </div>
+
+    <button id="openOptions" data-i18n="popupOpenOptions">詳細設定を開く</button>
+  </main>
 
   <script src="i18n.js"></script>
   <script src="languages.js"></script>

@@ -5,8 +5,8 @@
 
 ## 拡張機能名
 
-- 日本語: YouTube字幕 自動翻訳
-- 英語: YouTube Subtitle Auto Translate
+- 日本語: yt-caption-translator
+- 英語: yt-caption-translator
 
 ## 短い説明（132文字以内目安）
 
@@ -23,9 +23,9 @@ YouTubeで動画を開くたびに「字幕→自動翻訳→母国語」を手�
 
 ■ 主な機能
 ・動画を開くたびに、字幕を指定した言語へ自動翻訳して表示
+・すでに字幕が表示されている動画では、翻訳先の言語へ自動で切り替え（字幕がOFFの動画を勝手にONにはしません）
 ・母国語の正規字幕がある動画では、翻訳せずそのまま表示（品質優先・設定でOFFも可能）
 ・字幕の表示スタイル（フォント・色・背景など）をYouTube標準にリセット
-・字幕(CC)を毎回自動でON
 ・翻訳先の言語はいつでも設定画面から変更可能
 
 ■ プライバシー
@@ -47,10 +47,11 @@ displays captions in your chosen language as soon as a video loads.
 
 Features
 - Automatically translates captions into your chosen language on every video
+- If captions are already on, switches them to your target language
+  automatically (it won't turn captions on for videos where they're off)
 - If a native caption track in your language already exists, it's shown as-is
   without translation (quality-first; can be turned off in settings)
 - Resets caption display style (font, color, background) to YouTube's default
-- Automatically turns captions (CC) on every time
 - Change your target language anytime from the settings page
 
 Privacy

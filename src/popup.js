@@ -61,6 +61,7 @@ function renderStatus(status) {
 
   const key = status && STATUS_MESSAGE_KEYS[status.state];
   statusLineEl.textContent = key ? chrome.i18n.getMessage(key) || "" : "";
+  statusLineEl.dataset.state = status ? status.state : "";
 
   // 動画のチャンネルが分かっている場合のみ、チャンネル除外トグルを出す
   const hasChannel = !!(status && status.channelId);

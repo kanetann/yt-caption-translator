@@ -1,15 +1,15 @@
 {
   "extName": {
-    "message": "YouTube字幕 自動翻訳"
+    "message": "yt-caption-translator"
   },
   "extDescription": {
     "message": "YouTube動画を開くたびに、字幕を自動で母国語（設定した言語）に翻訳表示します。字幕の表示スタイルもYouTube標準にリセットします。"
   },
   "optionsTitle": {
-    "message": "YouTube字幕 自動翻訳 - 設定"
+    "message": "yt-caption-translator - 設定"
   },
   "optionsHeading": {
-    "message": "YouTube字幕 自動翻訳 - 設定"
+    "message": "yt-caption-translator - 設定"
   },
   "optionTargetLangLabel": {
     "message": "翻訳先の言語（母国語）"

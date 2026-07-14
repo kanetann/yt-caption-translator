@@ -1,15 +1,15 @@
 {
   "extName": {
-    "message": "YouTube Subtitle Auto Translate"
+    "message": "yt-caption-translator"
   },
   "extDescription": {
     "message": "Automatically translates YouTube captions into your language every time you open a video, and resets the caption display style to YouTube's default."
   },
   "optionsTitle": {
-    "message": "YouTube Subtitle Auto Translate - Settings"
+    "message": "yt-caption-translator - Settings"
   },
   "optionsHeading": {
-    "message": "YouTube Subtitle Auto Translate - Settings"
+    "message": "yt-caption-translator - Settings"
   },
   "optionTargetLangLabel": {
     "message": "Target language (your language)"

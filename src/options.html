@@ -2,51 +2,183 @@
 <html lang="ja" data-i18n-title="optionsTitle">
 <head>
 <meta charset="UTF-8" />
-<title>YouTube字幕 自動翻訳 - 設定</title>
+<title>yt-caption-translator - 設定</title>
 <style>
+  :root {
+    --bg: #f9f9f9;
+    --surface: #ffffff;
+    --border: #e0e0e0;
+    --text: #0f0f0f;
+    --text-secondary: #606060;
+    --accent: #cc0000;
+    --accent-weak: #fce8e8;
+    --success: #1e8e3e;
+    --radius: 8px;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1f1f;
+      --surface: #282828;
+      --border: #3f3f3f;
+      --text: #f1f1f1;
+      --text-secondary: #aaaaaa;
+      --accent: #ff4e45;
+      --accent-weak: #3a2223;
+      --success: #81c995;
+      --shadow: none;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    width: 340px;
-    padding: 16px 20px;
-    color: #1a1a1a;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .page {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  header img {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
   }
   h1 {
-    font-size: 15px;
-    margin: 0 0 14px;
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
   }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .card > .row {
+    padding: 14px 16px;
+  }
+  .card > .row + .row {
+    border-top: 1px solid var(--border);
+  }
+
   .row {
-    margin-bottom: 14px;
+    margin-bottom: 0;
   }
+
   label {
     display: block;
     font-size: 13px;
     margin-bottom: 4px;
     font-weight: 600;
   }
+
   select {
+    appearance: none;
+    -webkit-appearance: none;
     width: 100%;
-    padding: 6px 8px;
+    padding: 8px 28px 8px 10px;
     font-size: 13px;
+    font-family: inherit;
+    color: var(--text);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23606060' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
   }
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   .toggle-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
+  }
+  .toggle-row .setting-text {
+    display: flex;
+    flex-direction: column;
   }
   .toggle-row label {
     margin-bottom: 0;
   }
-  .status {
-    font-size: 12px;
-    color: #2e7d32;
-    height: 16px;
-    margin-top: 8px;
-  }
-  .hint {
-    font-size: 11px;
-    color: #666;
+  .toggle-row .hint {
     margin-top: 2px;
   }
+
+  /* トグルスイッチ */
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+    margin: 0;
+    background: #ccc;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  @media (prefers-color-scheme: dark) {
+    input[type="checkbox"] {
+      background: #555;
+    }
+  }
+  input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.15s ease;
+  }
+  input[type="checkbox"]:checked {
+    background: var(--accent);
+  }
+  input[type="checkbox"]:checked::before {
+    transform: translateX(16px);
+  }
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .hint {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+
   .channel-list {
     list-style: none;
     margin: 4px 0 0;
@@ -58,8 +190,11 @@
     justify-content: space-between;
     font-size: 12px;
     font-weight: normal;
-    padding: 3px 0;
+    padding: 8px 0;
     gap: 8px;
+  }
+  .channel-list li + li {
+    border-top: 1px solid var(--border);
   }
   .channel-list .name {
     overflow: hidden;
@@ -69,59 +204,106 @@
   .channel-list button {
     flex-shrink: 0;
     font-size: 11px;
-    padding: 2px 8px;
+    padding: 2px 10px;
+    font-family: inherit;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
     cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .channel-list button:hover {
+    color: #c5221f;
+    border-color: #c5221f;
+  }
+  .channel-list button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .channel-list .empty {
-    color: #888;
+    color: var(--text-secondary);
     justify-content: flex-start;
+  }
+
+  .status {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: #fff;
+    background: #323232;
+    padding: 8px 16px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+  .status:empty {
+    display: none;
   }
 </style>
 </head>
 <body>
-  <h1 data-i18n="optionsHeading">YouTube字幕 自動翻訳 - 設定</h1>
+  <div class="page">
+    <header>
+      <img src="../icons/icon48.png" alt="" />
+      <h1 data-i18n="optionsHeading">yt-caption-translator - 設定</h1>
+    </header>
 
-  <div class="row">
-    <label for="targetLang" data-i18n="optionTargetLangLabel">翻訳先の言語（母国語）</label>
-    <select id="targetLang"></select>
-    <div class="hint" data-i18n="optionTargetLangHint">動画を開くたびに、この言語へ自動翻訳して字幕表示します。</div>
-  </div>
+    <div class="card">
+      <div class="row">
+        <label for="targetLang" data-i18n="optionTargetLangLabel">翻訳先の言語（母国語）</label>
+        <select id="targetLang"></select>
+        <div class="hint" data-i18n="optionTargetLangHint">動画を開くたびに、この言語へ自動翻訳して字幕表示します。</div>
+      </div>
 
-  <div class="row toggle-row">
-    <label for="forceOn" data-i18n="optionForceOnLabel">字幕が表示されているときは翻訳言語に自動で切り替える</label>
-    <input type="checkbox" id="forceOn" />
-  </div>
-  <div class="hint" data-i18n="optionForceOnHint">
-    もともと字幕がOFFの動画では自動でONにはしません。既に字幕が表示されている場合のみ、翻訳先の言語に切り替えます。
-  </div>
+      <div class="row toggle-row">
+        <div class="setting-text">
+          <label for="forceOn" data-i18n="optionForceOnLabel">字幕が表示されているときは翻訳言語に自動で切り替える</label>
+          <div class="hint" data-i18n="optionForceOnHint">
+            もともと字幕がOFFの動画では自動でONにはしません。既に字幕が表示されている場合のみ、翻訳先の言語に切り替えます。
+          </div>
+        </div>
+        <input type="checkbox" id="forceOn" />
+      </div>
 
-  <div class="row toggle-row">
-    <label for="resetStyle" data-i18n="optionResetStyleLabel">字幕の表示スタイルを標準に戻す</label>
-    <input type="checkbox" id="resetStyle" />
-  </div>
-
-  <div class="row toggle-row">
-    <label for="skipSameLanguage" data-i18n="optionSkipSameLanguageLabel">同一言語のときは翻訳しない</label>
-    <input type="checkbox" id="skipSameLanguage" />
-  </div>
-  <div class="hint" data-i18n="optionSkipSameLanguageHint">
-    元の音声・字幕が既に翻訳先と同じ言語、または母国語の正規字幕がある場合は翻訳せずそのまま表示します（品質優先）。
-  </div>
-
-  <div class="row" style="margin-top: 14px;">
-    <label data-i18n="optionExcludedChannelsLabel">除外中のチャンネル</label>
-    <ul class="channel-list" id="excludedChannels"></ul>
-    <div class="hint" data-i18n="optionExcludedChannelsHint">
-      動画ページで拡張機能アイコンのポップアップから追加できます。
+      <div class="row toggle-row">
+        <div class="setting-text">
+          <label for="skipSameLanguage" data-i18n="optionSkipSameLanguageLabel">同一言語のときは翻訳しない</label>
+          <div class="hint" data-i18n="optionSkipSameLanguageHint">
+            元の音声・字幕が既に翻訳先と同じ言語、または母国語の正規字幕がある場合は翻訳せずそのまま表示します（品質優先）。
+          </div>
+        </div>
+        <input type="checkbox" id="skipSameLanguage" />
+      </div>
     </div>
-  </div>
 
-  <div class="row toggle-row" style="margin-top: 14px;">
-    <label for="enabled" data-i18n="optionEnabledLabel">拡張機能を有効にする</label>
-    <input type="checkbox" id="enabled" />
-  </div>
+    <div class="card">
+      <div class="row toggle-row">
+        <label for="resetStyle" data-i18n="optionResetStyleLabel">字幕の表示スタイルを標準に戻す</label>
+        <input type="checkbox" id="resetStyle" />
+      </div>
+    </div>
 
-  <div class="status" id="status"></div>
+    <div class="card">
+      <div class="row">
+        <label data-i18n="optionExcludedChannelsLabel">除外中のチャンネル</label>
+        <ul class="channel-list" id="excludedChannels"></ul>
+        <div class="hint" data-i18n="optionExcludedChannelsHint">
+          動画ページで拡張機能アイコンのポップアップから追加できます。
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row toggle-row">
+        <label for="enabled" data-i18n="optionEnabledLabel">拡張機能を有効にする</label>
+        <input type="checkbox" id="enabled" />
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+  </div>
 
   <script src="i18n.js"></script>
   <script src="languages.js"></script>
