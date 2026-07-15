@@ -23,6 +23,13 @@
   // ユーザーが再生中に手動でCCをON/OFFした変化を拾うための監視間隔。
   // setOption等は呼ばず状態確認のみなので、この頻度でも429等のリスクはない。
   const OFF_WATCH_INTERVAL_MS = 2000;
+  // setOption自体は成功(トラック選択状態はすぐ反映される)しても、その裏で
+  // 実際の字幕テキストを取得する非同期通信(/api/timedtext)がレート制限
+  // (429)等で失敗し、テキストが一切描画されないことがある。トラック選択の
+  // 成否だけでは検知できないため、DOM上に実際にテキストが出るかを別途監視する。
+  const RENDER_CHECK_INTERVAL_MS = 1000;
+  const RENDER_CHECK_TIMEOUT_MS = 20000;
+  const RENDER_CHECK_MIN_PLAYING_MS = 4000;
 
   let config = null;
   let lastAppliedVideoId = null;
@@ -34,6 +41,12 @@
   let lastSetOptionAt = 0;
   let setOptionAttemptVideoId = null;
   let setOptionAttempts = 0;
+  // 動画を連続で切り替えるとその都度カウンタがリセットされ、動画をまたいで
+  // 立て続けにsetOptionが呼ばれてしまう（＝レート制限の主因）。それを防ぐため
+  // 直近で規定回数失敗した場合は動画が変わっても一定時間setOption自体を止める。
+  let globalCooldownUntil = 0;
+  const GLOBAL_COOLDOWN_MS = 30000;
+  let stopRenderCheck = null; // 実行中の描画監視を止めるための関数
 
   // --- 設定の受信 -----------------------------------------------------
 
@@ -52,6 +65,7 @@
           restoreOriginalTrack();
           reportStatus("disabled");
         }
+        cancelRenderCheck();
         lastAppliedVideoId = null;
         lastAppliedState = null;
         return;
@@ -217,6 +231,60 @@
     return typeof current.languageCode === "string" && current.languageCode.startsWith(targetLang);
   }
 
+  // --- 字幕テキストの実描画監視 --------------------------------------------
+  // トラックの選択状態(getOption)は成功していても、裏で走る字幕データ取得
+  // (/api/timedtext)がレート制限等で失敗し、テキストが一切表示されない
+  // ケースがある。再生が一定時間進んでも一度もテキストが描画されなければ、
+  // 「成功」として通知済みのステータスを取得失敗に訂正する。
+  function cancelRenderCheck() {
+    if (stopRenderCheck) {
+      stopRenderCheck();
+      stopRenderCheck = null;
+    }
+  }
+
+  function scheduleRenderCheck(videoId) {
+    cancelRenderCheck();
+    const startedAt = Date.now();
+    let playingMs = 0;
+    let sawText = false;
+
+    const intervalId = setInterval(() => {
+      if (getCurrentVideoId() !== videoId) {
+        cancelRenderCheck();
+        return;
+      }
+
+      const videoEl = document.querySelector("#movie_player video");
+      if (videoEl && !videoEl.paused && !videoEl.ended) {
+        playingMs += RENDER_CHECK_INTERVAL_MS;
+      }
+
+      // コンテナのクラス名はYouTube側の実装変更に備え、複数候補を見る
+      const captionEl = document.querySelector(
+        ".ytp-caption-window-container, .captions-text"
+      );
+      const text = captionEl && captionEl.textContent ? captionEl.textContent.trim() : "";
+      if (text) {
+        sawText = true;
+        cancelRenderCheck();
+        return;
+      }
+
+      const elapsed = Date.now() - startedAt;
+      const done = playingMs >= RENDER_CHECK_MIN_PLAYING_MS || elapsed >= RENDER_CHECK_TIMEOUT_MS;
+      if (done) {
+        cancelRenderCheck();
+        if (!sawText && playingMs >= RENDER_CHECK_MIN_PLAYING_MS && lastAppliedVideoId === videoId) {
+          console.warn("[yt-subtitle-ext] caption text never rendered, marking as failed");
+          reportStatus("failed");
+        }
+      }
+    }, RENDER_CHECK_INTERVAL_MS);
+
+    stopRenderCheck = () => clearInterval(intervalId);
+  }
+
   // --- チャンネル除外・翻訳の解除 -----------------------------------------
 
   function isChannelExcluded(channelId) {
@@ -377,16 +445,24 @@
         // 字幕がOFFになってしまうことがある。既に正しければ何もしない。
         const before = player.getOption("captions", "track");
         if (!currentMatchesTarget(before, config.targetLang)) {
-          // 動画が変わったら試行回数をリセット
+          if (Date.now() < globalCooldownUntil) {
+            // 直近でレート制限が疑われる失敗をしているため、動画が変わっても
+            // クールダウン明けまではsetOptionを試みない
+            pendingTimeoutState = "failed";
+            return false;
+          }
+
+          // 動画が変わったら試行回数をリセット（lastSetOptionAtは動画をまたいだ
+          // 最小間隔を保つためリセットしない）
           if (setOptionAttemptVideoId !== videoId) {
             setOptionAttemptVideoId = videoId;
             setOptionAttempts = 0;
-            lastSetOptionAt = 0;
           }
 
           if (setOptionAttempts >= MAX_SET_OPTION_ATTEMPTS) {
             // レート制限(429)を招かないよう、諦めてこの動画への適用を打ち切る
             console.debug("[yt-subtitle-ext] setOption max attempts reached, giving up");
+            globalCooldownUntil = Date.now() + GLOBAL_COOLDOWN_MS;
             lastAppliedVideoId = videoId;
             reportStatus("failed");
             return true;
@@ -422,6 +498,7 @@
         // 翻訳/母国語のどちらだったかを判定する（既に正しかった場合も含む）
         const applied = player.getOption("captions", "track");
         reportStatus(applied && applied.translationLanguage ? "translated" : "native");
+        scheduleRenderCheck(videoId);
         return true;
       }
 
@@ -468,6 +545,7 @@
   // YouTubeはSPAのため、動画切替時にページ遷移イベントを購読する
   document.addEventListener("yt-navigate-finish", () => {
     lastAppliedVideoId = null;
+    cancelRenderCheck();
     // 動画ページ以外へ遷移したら、前の動画の状態表示（バッジ）を消す
     if (!/^\/(watch|shorts|live)\b/.test(location.pathname)) {
       reportStatus("none");
